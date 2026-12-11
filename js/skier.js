@@ -20,7 +20,7 @@ export class Skier {
 
     // Ski
     this.skis = [];
-    for (const sx of [-0.11, 0.11]) {
+    for (const sx of [-0.15, 0.15]) {
       const g = new THREE.Group(); g.position.x = sx; this.body.add(g);
       add(new THREE.BoxGeometry(0.075, 0.025, 2.05), skiM, g).position.set(0, 0.012, 0.12);
       const tip = add(new THREE.BoxGeometry(0.075, 0.025, 0.22), tipM, g); tip.position.set(0, 0.05, 1.2); tip.rotation.x = -0.45;
@@ -28,7 +28,7 @@ export class Skier {
       this.skis.push(g);
     }
     // Schuhe
-    this.boots = [-0.11, 0.11].map(sx => { const b = add(new THREE.BoxGeometry(0.13, 0.2, 0.3), dark); b.position.set(sx, 0.15, 0.02); return b; });
+    this.boots = [-0.15, 0.15].map(sx => { const b = add(new THREE.BoxGeometry(0.13, 0.2, 0.3), dark); b.position.set(sx, 0.15, 0.02); return b; });
     // Gliedmassen (Kapseln, werden pro Frame zwischen Gelenke gesetzt)
     const limb = (r, len, mat) => { const m = add(new THREE.CapsuleGeometry(r, len, 4, 8), mat); m.userData.len = len; m.userData.r = r; return m; };
     this.shin = [limb(0.065, 0.38, suitA), limb(0.065, 0.38, suitA)];
@@ -63,10 +63,10 @@ export class Skier {
     const torsoA = lerp(1.38, 0.22, u) - air * 0.15;   // Oberkörper nach vorn
     const kneeIn = 0;
     for (let k = 0; k < 2; k++) {
-      const sx = k ? 0.11 : -0.11;
+      const sx = k ? 0.15 : -0.15;
       const ankle = V(sx, 0.2, 0.02);
       const knee = ankle.clone().add(V(kneeIn, Math.cos(ankleA) * 0.44, Math.sin(ankleA) * 0.44));
-      const hip = knee.clone().add(V(-sx * 0.1, Math.cos(thighA) * 0.44, Math.sin(thighA) * 0.44));
+      const hip = knee.clone().add(V(-sx * 0.25, Math.cos(thighA) * 0.44, Math.sin(thighA) * 0.44));
       Skier.place(this.shin[k], ankle, knee);
       Skier.place(this.thigh[k], knee, hip);
       if (k === 0) this._hipL = hip; else this._hipR = hip;

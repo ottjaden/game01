@@ -443,7 +443,7 @@ function updateCamera(dt) {
   st.camPsi += wrapA(st.psi - st.camPsi) * (1 - Math.exp(-dt * (st.crash ? 1.5 : 5)));
   const fwd2 = new THREE.Vector3(Math.cos(st.camPsi), 0, Math.sin(st.camPsi));
   fwd.copy(fwd2);
-  const cfg = [[4.6, 2.0, 7], [8, 3.2, 10], [2.4, 1.3, 6]][camMode];
+  const cfg = [[4.0, 1.8, 7], [8, 3.2, 10], [2.4, 1.3, 6]][camMode];
   const slope = clamp(-(st.gH || 0), -0.3, 1.2);
   camTmp.set(st.x, st.y, st.z).addScaledVector(fwd, -cfg[0]);
   camTmp.y += cfg[1] + slope * cfg[0] * 0.55;
