@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b2545">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ski Abfahrt">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Ski Abfahrt</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b2545;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .hidden{display:none!important}
+  #hud{position:fixed;inset:0;pointer-events:none;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .box{background:rgba(8,24,48,.72);border-radius:10px;padding:6px 12px;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  #time{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));font-size:clamp(20px,4.2vmin,34px);font-weight:800}
+  #speed{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));font-size:clamp(20px,4.2vmin,34px);font-weight:800;text-align:right}
+  #speed small,#time small{font-size:.5em;font-weight:600;opacity:.8}
+  #section{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);font-size:clamp(14px,3vmin,22px);font-weight:700;letter-spacing:.04em;text-transform:uppercase;transition:opacity .4s;white-space:nowrap}
+  #split{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:clamp(18px,4vmin,30px);font-weight:800;text-align:center;opacity:0;transition:opacity .3s}
+  #split .d{display:block;font-size:.8em}
+  .good{color:#4be37a}.bad{color:#ff5a5a}
+  #big{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:clamp(48px,14vmin,120px);font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.45);opacity:0;transition:opacity .25s}
+  #progress{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(70vw,560px);height:8px;background:rgba(8,24,48,.55);border-radius:4px}
+  #progress i{position:absolute;left:0;top:0;bottom:0;background:#e8322b;border-radius:4px}
+  #progress b{position:absolute;top:-3px;width:2px;height:14px;background:#fff;opacity:.8}
+  #pauseBtn{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 58px);pointer-events:auto;font-size:18px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(8,24,48,.6);color:#fff}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(11,37,69,.82),rgba(11,37,69,.93));padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto;touch-action:pan-y}
+  .panel{width:min(860px,100%);text-align:center}
+  h1{margin:0 0 4px;font-size:clamp(30px,7vmin,56px);font-weight:900;letter-spacing:.02em}
+  h1 span{color:#e8322b}
+  .sub{opacity:.8;margin:0 0 18px;font-size:clamp(13px,2.6vmin,17px)}
+  .cards{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .card{flex:1 1 280px;max-width:400px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.15);border-radius:16px;padding:14px 16px;cursor:pointer;text-align:left;color:#fff;font:inherit;transition:transform .12s,border-color .12s}
+  .card:hover,.card:focus{border-color:#e8322b;transform:translateY(-2px);outline:none}
+  .card .flag{font-size:13px;font-weight:700;opacity:.75;letter-spacing:.08em}
+  .card h2{margin:2px 0 6px;font-size:clamp(22px,4.6vmin,30px)}
+  .card .facts{font-size:13px;opacity:.85;line-height:1.5}
+  .card .best{margin-top:8px;font-weight:700;color:#ffd24a;font-size:14px}
+  .controls{margin-top:18px;font-size:clamp(12px,2.4vmin,15px);opacity:.85;line-height:1.6}
+  kbd{background:rgba(255,255,255,.15);border-radius:4px;padding:1px 6px;font-family:inherit;font-weight:700}
+  .btn{display:inline-block;margin:6px;padding:12px 26px;border-radius:999px;border:0;background:#e8322b;color:#fff;font:inherit;font-weight:800;font-size:17px;cursor:pointer}
+  .btn.sec{background:rgba(255,255,255,.15)}
+  table{margin:10px auto;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  td{padding:3px 12px;text-align:right}
+  td:first-child{text-align:left;opacity:.85}
+  #resTime{font-size:clamp(40px,10vmin,72px);font-weight:900;margin:4px 0}
+  #rotate{font-size:13px;opacity:.75;margin-top:10px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="time" class="box">0:00.00</div>
+  <div id="speed" class="box">0 <small>km/h</small></div>
+  <div id="section" class="box">Start</div>
+  <div id="split" class="box"></div>
+  <div id="big"></div>
+  <div id="progress"><i></i></div>
+  <button id="pauseBtn" aria-label="Pause">❚❚</button>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <h1>SKI <span>ABFAHRT</span></h1>
+    <p class="sub">Zwei Weltcup-Klassiker. Ein Fahrer. Gegen die Uhr.</p>
+    <div class="cards" id="cards"></div>
+    <div class="controls" id="controlsInfo"></div>
+    <div id="rotate"></div>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h1>Pause</h1>
+    <button class="btn" id="resumeBtn">Weiter</button>
+    <button class="btn sec" id="restartBtn">Neustart</button>
+    <button class="btn sec" id="menuBtn">Menü</button>
+  </div>
+</div>
+
+<div id="result" class="overlay hidden">
+  <div class="panel">
+    <div class="sub" id="resTrack"></div>
+    <div id="resTitle" style="font-size:22px;font-weight:800"></div>
+    <div id="resTime"></div>
+    <div id="resInfo" class="sub"></div>
+    <table id="resSplits"></table>
+    <button class="btn" id="againBtn">Nochmal</button>
+    <button class="btn sec" id="menuBtn2">Menü</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =========================================================================
+   SKI ABFAHRT – Pseudo-3D Abfahrtsspiel
+   Strecken: Lauberhorn (Wengen) & Streif (Kitzbühel)
+   ========================================================================= */
+const G = 9.81;      // Erdbeschleunigung
+const SEG = 5;       // Segmentlänge in Metern (horizontal)
+const DRAW = 240;    // Sichtweite in Segmenten
+const PRE = 6;       // flache Segmente vor dem Start (Starthaus)
+
+/* ---------- Streckendaten ----------
+   len: Länge (m), g: Gefälle (0.5 = 50 %), R: Kurvenradius m (+ rechts / − links),
+   w: Pistenbreite m, jump: Kante/Sprung am Abschnittsbeginn, tilt: Hangneigung quer   */
+const TRACKS = {
+  wengen: {
+    id: 'wengen', name: 'Lauberhorn', place: 'Wengen', country: 'SUI',
+    length: 4480, top: 2315, bottom: 1287,
+    sky: ['#3f7fd0', '#a9d2f5', '#e6f2fb'], mountains: 'berneroberland',
+    sections: [
+      { n: 'Start Lauberhorn', len: 130, g: 0.40, R: 0, w: 22 },
+      { n: 'Russisprung', len: 170, g: 0.22, R: 450, w: 30 },
+      { n: 'Russisprung', len: 90, g: 0.52, jump: true, w: 30 },
+      { n: 'Traverse', len: 330, g: 0.13, R: -550, w: 40 },
+      { n: 'Traverse', len: 200, g: 0.20, R: 320, w: 34 },
+      { n: 'Hundschopf', len: 60, g: 0.15, w: 12, rocks: true, split: true },
+      { n: 'Hundschopf', len: 100, g: 0.55, jump: true, w: 16, rocks: true },
+      { n: 'Minschkante', len: 190, g: 0.32, R: 160, w: 30 },
+      { n: 'Canadian Corner', len: 260, g: 0.30, R: -100, w: 30 },
+      { n: 'Alpweg', len: 300, g: 0.10, R: 260, w: 10, split: true },
+      { n: 'Alpweg', len: 120, g: 0.12, R: -320, w: 10 },
+      { n: 'Kernen-S', len: 80, g: 0.28, R: 50, w: 14 },
+      { n: 'Kernen-S', len: 80, g: 0.28, R: -50, w: 14 },
+      { n: 'Wasserstation', len: 140, g: 0.26, R: 0, w: 14, tunnel: true },
+      { n: 'Langentrejen', len: 420, g: 0.12, R: 700, w: 30, split: true },
+      { n: 'Hanneggschuss', len: 520, g: 0.36, R: -1400, w: 40 },
+      { n: 'Seilersboden', len: 160, g: 0.08, R: 600, w: 35 },
+      { n: 'Silberhornsprung', len: 70, g: 0.42, jump: true, w: 35, split: true },
+      { n: 'Österreicherloch', len: 300, g: 0.26, R: -170, w: 30 },
+      { n: 'Ziel-S', len: 110, g: 0.22, R: 85, w: 26 },
+      { n: 'Ziel-S', len: 110, g: 0.22, R: -85, w: 26 },
+      { n: 'Zielschuss', len: 180, g: 0.30, w: 35 },
+      { n: 'Zielsprung', len: 60, g: 0.38, jump: true, w: 40 },
+    ],
+  },
+  kitz: {
+    id: 'kitz', name: 'Streif', place: 'Kitzbühel', country: 'AUT',
+    length: 3312, top: 1665, bottom: 805,
+    sky: ['#2f6fc4', '#9cc8f0', '#e3f0fa'], mountains: 'kaiser',
+    sections: [
+      { n: 'Start Streif', len: 90, g: 0.50, w: 12 },
+      { n: 'Mausefalle', len: 70, g: 0.85, jump: true, w: 20, split: true },
+      { n: 'Mausefalle', len: 90, g: 0.35, R: -320, w: 22 },
+      { n: 'Karussell', len: 140, g: 0.38, R: -75, w: 20 },
+      { n: 'Steilhang', len: 150, g: 0.62, R: 60, w: 18, split: true },
+      { n: 'Steilhang-Ausfahrt', len: 60, g: 0.30, R: 130, w: 14 },
+      { n: 'Brückenschuss', len: 260, g: 0.14, w: 14 },
+      { n: 'Gschöss', len: 220, g: 0.12, R: -420, w: 18 },
+      { n: 'Alte Schneise', len: 220, g: 0.20, R: 210, w: 12, split: true },
+      { n: 'Alte Schneise', len: 120, g: 0.22, R: -160, w: 12 },
+      { n: 'Seidlalmsprung', len: 60, g: 0.45, jump: true, w: 22 },
+      { n: 'Seidlalm', len: 200, g: 0.22, R: 260, w: 25 },
+      { n: 'Lärchenschuss', len: 300, g: 0.32, R: -520, w: 25, split: true },
+      { n: 'Oberhausberg', len: 200, g: 0.24, R: 170, w: 25 },
+      { n: 'Hausbergkante', len: 70, g: 0.55, jump: true, w: 25, split: true },
+      { n: 'Hausberg', len: 80, g: 0.35, R: -95, w: 25 },
+      { n: 'Querfahrt', len: 280, g: 0.22, R: -300, w: 24, tilt: 0.10 },
+      { n: 'Zielschuss', len: 280, g: 0.34, w: 30 },
+      { n: 'Zielsprung', len: 60, g: 0.40, jump: true, w: 35 },
+    ],
+  },
+};
+
+/* ---------- Hilfsfunktionen ---------- */
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = t => t * t * (3 - 2 * t);
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function fmt(t) {
+  if (t == null || !isFinite(t)) return '–';
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2);
+}
+function fmtDiff(d) { return (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2); }
+function hex(c) { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function mix(a, b, t) { return 'rgb(' + ((a[0] + (b[0] - a[0]) * t) | 0) + ',' + ((a[1] + (b[1] - a[1]) * t) | 0) + ',' + ((a[2] + (b[2] - a[2]) * t) | 0) + ')'; }
+
+/* ---------- Strecke aufbauen ---------- */
+function buildTrack(def) {
+  const secs = def.sections;
+  const rawLen = secs.reduce((a, s) => a + s.len, 0);
+  const lenScale = def.length / rawLen;
+  const segs = [];
+  const labels = [];
+  const splits = [];
+  // Starthaus-Plattform
+  for (let i = 0; i < PRE; i++) segs.push({ g: 0, c: 0, w: 14, sec: -1, tilt: 0 });
+  let prevG = 0.1, prevW = 14;
+  secs.forEach((sec, si) => {
+    const n = Math.max(3, Math.round(sec.len * lenScale / SEG));
+    const c = sec.R ? 1 / sec.R : 0;
+    const start = segs.length;
+    if (sec.jump) { // Absprungkante: die letzten Meter flacher
+      for (let k = 1; k <= 3; k++) { const s = segs[start - k]; if (s && s.sec >= 0) s.g = s.g - 0.09 * (4 - k) / 3; }
+    }
+    if (sec.split) splits.push(start);
+    labels.push({ idx: start, name: sec.n });
+    const easeN = Math.max(2, Math.min(14, n * 0.3));
+    for (let k = 0; k < n; k++) {
+      const gg = sec.jump ? sec.g : lerp(prevG, sec.g, Math.min(1, k / 8));
+      const e = smooth(clamp(Math.min(k / easeN, (n - k) / easeN), 0, 1));
+      segs.push({ g: gg, c: c * e, w: lerp(prevW, sec.w, smooth(Math.min(1, k / 6))), sec: si,
+                  tilt: (sec.tilt || 0) * e, rocks: !!sec.rocks, tunnel: !!sec.tunnel });
+    }
+    prevG = sec.g; prevW = sec.w;
+  });
+  const finishIdx = segs.length;
+  // Höhenmeter exakt auf das Original skalieren
+  let drop = 0; for (let i = PRE; i < finishIdx; i++) drop += segs[i].g * SEG;
+  const f = (def.top - def.bottom) / drop;
+  for (let i = PRE; i < finishIdx; i++) segs[i].g = Math.min(1.1, segs[i].g * f);
+  // Auslauf im Zielgelände
+  for (let k = 0; k < 70; k++) segs.push({ g: lerp(0.06, -0.08, k / 70), c: 0, w: lerp(40, 70, Math.min(1, k / 10)), sec: secs.length, tilt: 0, runout: true });
+  for (let k = 0; k < DRAW + 20; k++) segs.push({ g: -0.02, c: 0, w: 70, sec: secs.length, tilt: 0, runout: true });
+  labels.push({ idx: finishIdx, name: 'Ziel' });
+  // Höhenprofil
+  let y = def.top + 0;
+  for (let i = 0; i < segs.length; i++) { segs[i].y = y; y -= segs[i].g * SEG; }
+  segs.push({ ...segs[segs.length - 1], y }); // Abschluss
+  // Dekoration
+  const r = rng(def.id === 'wengen' ? 1291 : 7741);
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i]; s.spr = [];
+    const forest = s.runout ? 0.25 : (s.rocks ? 0.35 : 0.75);
+    for (const side of [-1, 1]) {
+      if (r() < forest) s.spr.push({ t: 'tree', x: side * (s.w / 2 + 5 + r() * 18), h: 9 + r() * 9 });
+      if (r() < forest * 0.8) s.spr.push({ t: 'tree', x: side * (s.w / 2 + 25 + r() * 70), h: 10 + r() * 12 });
+    }
+    if (s.rocks && r() < 0.6) s.spr.push({ t: 'rock', x: -(s.w / 2 + 2 + r() * 5), h: 3 + r() * 4 });
+  }
+  // Tore in den Kurven
+  let lastGate = -99;
+  for (let i = PRE; i < finishIdx; i++) {
+    const c = Math.abs(segs[i].c);
+    if (c > 1 / 450 && i - lastGate > 18 && Math.abs(segs[i].c) >= Math.abs(segs[i - 1].c) && Math.abs(segs[i].c) >= Math.abs(segs[i + 1].c)) {
+      segs[i].gate = true; lastGate = i;
+    }
+  }
+  for (let i = PRE; i < finishIdx; i += 30) if (i - lastGate > 10 && !segs[i].gate) { /* zusätzliche Richtungstore */ if (i % 60 === PRE % 60) segs[i].gate = true; }
+  // Tunnel (Wasserstation: Unterführung der Bahn)
+  for (let i = 0; i < segs.length; i++) if (segs[i].tunnel) { const m = i + 10; segs[m].bridge = true; break; }
+  // Zuschauer im Zielhang
+  for (let i = finishIdx - 30; i < finishIdx + 40; i++) segs[i].crowd = true;
+  return { def, segs, labels, splits, startZ: PRE * SEG, finishZ: finishIdx * SEG, finishIdx };
+}
+
+/* ---------- Setup ---------- */
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.floor(innerWidth * DPR); H = Math.floor(innerHeight * DPR);
+  cv.width = W; cv.height = H;
+}
+addEventListener('resize', resize); resize();
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const AUTO = params.has('auto');               // Testmodus (Autopilot)
+const TIMESCALE = +(params.get('speed') || 1);
+
+const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+
+function bestKey(id) { return 'skiabfahrt.best.' + id; }
+function loadBest(id) { try { return JSON.parse(localStorage.getItem(bestKey(id))); } catch (e) { return null; } }
+function saveBest(id, v) { try { localStorage.setItem(bestKey(id), JSON.stringify(v)); } catch (e) {} }
+
+/* ---------- Eingabe ---------- */
+const keys = {};
+const input = { steer: 0, brake: false, tilt: null, tiltSeen: false, touchBrake: false, touchSteer: 0 };
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code)) e.preventDefault();
+  if (state.mode === 'menu' && (e.code === 'Digit1' || e.code === 'Digit2')) startRace(e.code === 'Digit1' ? 'wengen' : 'kitz');
+  if ((e.code === 'Escape' || e.code === 'KeyP') && (state.mode === 'race' || state.mode === 'countdown')) togglePause();
+  else if ((e.code === 'Escape' || e.code === 'KeyP') && state.mode === 'pause') togglePause();
+  if (e.code === 'KeyR' && state.track && state.mode !== 'menu') startRace(state.track.def.id);
+  if ((e.code === 'Enter' || e.code === 'Space') && state.mode === 'result') startRace(state.track.def.id);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (state.mode === 'race') togglePause(); });
+
+function onOrientation(e) {
+  if (e.gamma == null && e.beta == null) return;
+  const a = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+  let v;
+  if (a === 90) v = e.beta;
+  else if (a === -90 || a === 270) v = -e.beta;
+  else v = e.gamma;
+  if (v == null) return;
+  input.tilt = v; input.tiltSeen = true;
+}
+addEventListener('deviceorientation', onOrientation);
+async function enableTilt() {
+  // iOS: Zugriff auf den Neigungssensor muss nach einem Antippen erlaubt werden
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      await DeviceOrientationEvent.requestPermission();
+    }
+  } catch (e) { /* kein Neigungssensor oder abgelehnt → Touch-Steuerung */ }
+}
+
+// Touch: Bildschirm halten = bremsen. Ohne Neigungssensor: linkes/rechtes Drittel lenkt.
+const touches = new Map();
+function updateTouch() {
+  let brake = false, steer = 0;
+  for (const t of touches.values()) {
+    if (input.tiltSeen) { brake = true; continue; }
+    const fx = t.x / innerWidth;
+    if (fx < 0.33) steer -= 1; else if (fx > 0.67) steer += 1; else brake = true;
+  }
+  input.touchBrake = brake; input.touchSteer = clamp(steer, -1, 1);
+}
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; touches.set(e.pointerId, { x: e.clientX }); updateTouch(); e.preventDefault(); });
+cv.addEventListener('pointermove', e => { if (touches.has(e.pointerId)) { touches.set(e.pointerId, { x: e.clientX }); updateTouch(); } });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(ev, e => { touches.delete(e.pointerId); updateTouch(); });
+cv.addEventListener('mousedown', e => { if (e.button === 0) { input.mouseBrake = true; } });
+addEventListener('mouseup', () => { input.mouseBrake = false; });
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+/* ---------- Ton ---------- */
+let actx = null, windGain = null, windFilter = null;
+function initAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    const len = actx.sampleRate * 2, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+    let last = 0; for (let i = 0; i < len; i++) { last = last * 0.9 + (Math.random() * 2 - 1) * 0.1; d[i] = last * 3; }
+    const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
+    windFilter = actx.createBiquadFilter(); windFilter.type = 'lowpass'; windFilter.frequency.value = 400;
+    windGain = actx.createGain(); windGain.gain.value = 0;
+    src.connect(windFilter).connect(windGain).connect(actx.destination); src.start();
+  } catch (e) { actx = null; }
+}
+function beep(freq, dur, vol = 0.18, type = 'square') {
+  if (!actx) return;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.value = freq; g.gain.value = vol;
+  g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+}
+function thud(strength) {
+  if (!actx) return;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(110, actx.currentTime); o.frequency.exponentialRampToValueAtTime(40, actx.currentTime + 0.25);
+  g.gain.value = clamp(strength, 0.05, 0.5); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.3);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.3);
+}
+
+/* ---------- Spielzustand ---------- */
+const state = { mode: 'menu', track: null };
+const built = {};
+function getTrack(id) { return built[id] || (built[id] = buildTrack(TRACKS[id])); }
+
+function groundAt(tr, z) {
+  const i = clamp(Math.floor(z / SEG), 0, tr.segs.length - 2), f = z / SEG - i;
+  return lerp(tr.segs[i].y, tr.segs[i + 1].y, f);
+}
+function segAt(tr, z) { return tr.segs[clamp(Math.floor(z / SEG), 0, tr.segs.length - 2)]; }
+
+function startRace(id) {
+  initAudio();
+  const tr = getTrack(id);
+  Object.assign(state, {
+    mode: 'countdown', track: tr, cd: 3.2, t: 0, s: tr.startZ - 1, x: 0, vx: 0, v: 0, vh: 0,
+    py: groundAt(tr, tr.startZ - 1), vy: 0, air: false, airT: 0, steer: 0, crash: false, crashT: 0, crashRot: 0,
+    finished: false, finishT: 0, splitTimes: [], nextSplit: 0, heading: 0, camY: null, pitch: tr.segs[PRE + 2].g,
+    lastSec: -2, shake: 0, netCooldown: 0, maxSpeed: 0, jumps: 0, longestJump: 0, jumpStart: 0, best: loadBest(id),
+    resultShown: false,
+  });
+  state.lastBeep = 4;
+  $('menu').classList.add('hidden'); $('result').classList.add('hidden'); $('pause').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  const prog = $('progress'); prog.innerHTML = '<i></i>';
+  const total = tr.finishZ - tr.startZ;
+  for (const si of tr.splits) { const b = document.createElement('b'); b.style.left = ((si * SEG - tr.startZ) / total * 100) + '%'; prog.appendChild(b); }
+  showSection(tr.labels[0].name);
+}
+
+function togglePause() {
+  if (state.mode === 'pause') { state.mode = state.prevMode; $('pause').classList.add('hidden'); if (actx) actx.resume(); }
+  else { state.prevMode = state.mode; state.mode = 'pause'; $('pause').classList.remove('hidden'); if (actx) actx.suspend(); }
+}
+function toMenu() {
+  state.mode = 'menu';
+  $('hud').classList.add('hidden'); $('pause').classList.add('hidden'); $('result').classList.add('hidden');
+  if (windGain) windGain.gain.value = 0;
+  buildMenu(); $('menu').classList.remove('hidden');
+  if (actx && actx.state === 'suspended') actx.resume();
+}
+$('pauseBtn').onclick = togglePause;
+$('resumeBtn').onclick = togglePause;
+$('restartBtn').onclick = () => startRace(state.track.def.id);
+$('menuBtn').onclick = toMenu;
+$('menuBtn2').onclick = toMenu;
+$('againBtn').onclick = () => startRace(state.track.def.id);
+
+let secTimer = null;
+function showSection(name) {
+  const el = $('section'); el.textContent = name; el.style.opacity = 1;
+}
+let splitTimer = null;
+function showSplit(html) {
+  const el = $('split'); el.innerHTML = html; el.style.opacity = 1;
+  clearTimeout(splitTimer); splitTimer = setTimeout(() => el.style.opacity = 0, 2600);
+}
+let bigTimer = null;
+function showBig(text, ms = 800) {
+  const el = $('big'); el.textContent = text; el.style.opacity = 1;
+  clearTimeout(bigTimer); bigTimer = setTimeout(() => el.style.opacity = 0, ms);
+}
+
+/* ---------- Physik ---------- */
+function readControls(dt) {
+  let target = 0, brake = false;
+  if (keys.ArrowLeft || keys.KeyA) target -= 1;
+  if (keys.ArrowRight || keys.KeyD) target += 1;
+  if (keys.ArrowDown || keys.KeyS || input.touchBrake || input.mouseBrake) brake = true;
+  if (input.tiltSeen && input.tilt != null) {
+    const t = input.tilt, dz = 2.5;
+    const a = Math.abs(t) < dz ? 0 : (t - Math.sign(t) * dz) / 20;
+    target += clamp(a, -1, 1);
+  }
+  target += input.touchSteer;
+  target = clamp(target, -1, 1);
+  if (AUTO) { const a = autopilot(); target = a.steer; brake = a.brake; }
+  // weiches Ansprechen der Tastatur
+  const rate = (input.tiltSeen && !AUTO) ? 14 : 7;
+  state.steer += clamp(target - state.steer, -rate * dt, rate * dt);
+  state.brake = brake;
+}
+
+function autopilot() {
+  const tr = state.track;
+  let maxC = 0;
+  const look = Math.max(40, state.v * 2.2);
+  for (let d = 0; d < look; d += SEG) maxC = Math.max(maxC, Math.abs(segAt(tr, state.s + d).c));
+  const vmax = maxC > 0 ? Math.sqrt(14 / maxC) : 99;
+  const sg = segAt(tr, state.s);
+  const comp = (state.v * state.v * sg.c - G * sg.tilt) / 16;
+  return { steer: clamp(comp - state.x * 0.25 - state.vx * 0.35, -1, 1), brake: state.v > vmax * 1.03 && !state.air };
+}
+
+function step(dt) {
+  const tr = state.track;
+  if (state.mode === 'countdown') {
+    state.cd -= dt;
+    const n = Math.ceil(state.cd - 0.2);
+    if (n < state.lastBeep && n >= 1) { state.lastBeep = n; showBig(String(n), 700); beep(660, 0.15); }
+    if (state.cd <= 0.2) { state.mode = 'race'; state.v = 4; showBig('LOS!', 700); beep(1320, 0.35); }
+    return;
+  }
+  readControls(dt);
+  const sg = segAt(tr, state.s);
+  const grade = sg.g;
+  const cosT = 1 / Math.sqrt(1 + grade * grade), sinT = grade * cosT;
+  let steer = state.steer;
+  const braking = state.brake || state.finished || state.crash;
+
+  if (!state.air) {
+    // Längsbeschleunigung
+    let a = G * sinT - 0.035 * G * cosT;            // Hangabtrieb − Gleitreibung
+    const k = braking ? 0.0032 : 0.0016;            // Luftwiderstand (Hocke vs. aufrecht)
+    a -= k * state.v * state.v;
+    if (braking) a -= 0.38 * G;                     // Schneepflug / Querstellen
+    a -= Math.abs(steer) * 0.9;                     // Kurvenfahren kostet Tempo
+    if (state.crash) a -= 0.5 * G;
+    state.v = Math.max(0, state.v + a * dt);
+    state.vh = state.v * cosT;
+  } else {
+    state.vh = Math.max(0, state.vh - 0.0016 * state.vh * state.vh * dt);
+    state.v = state.vh;
+  }
+
+  // Seitliche Bewegung relativ zur Pistenmitte
+  const grip = state.air ? 0 : (braking ? 13 : 16);
+  let lat = steer * grip - state.vh * state.vh * sg.c;   // Lenken vs. Fliehkraft
+  if (!state.air) lat += G * sg.tilt;                     // Hangneigung (Querfahrt)
+  state.vx += (lat - state.vx * (state.air ? 0.2 : 2.2)) * dt;
+  if (state.crash) state.vx *= 0.97;
+  state.x += state.vx * dt;
+
+  // Netze
+  const half = sg.w / 2 - 0.7;
+  state.netCooldown -= dt;
+  if (Math.abs(state.x) > half) {
+    const impact = Math.abs(state.vx);
+    state.x = Math.sign(state.x) * half;
+    state.vx = -state.vx * 0.25;
+    if (state.netCooldown <= 0) {
+      state.netCooldown = 0.6;
+      if (!state.crash && !state.finished && impact > 9 && state.v > 22) crash('Ins Netz gefahren');
+      else { state.v *= state.finished ? 0.9 : 0.72; state.shake = 0.35; thud(0.25); if (!state.crash && !state.finished) showBig('NETZ!', 600); }
+    }
+  }
+
+  // Vorwärts + Vertikal (Sprünge entstehen aus dem Geländeprofil)
+  state.s += state.vh * dt;
+  const ground = groundAt(tr, state.s);
+  if (!state.air) {
+    const pyBallistic = state.py + state.vy * dt - 0.5 * G * dt * dt;
+    if (pyBallistic > ground + 0.004 && state.vh > 12) {
+      state.air = true; state.airT = 0; state.py = pyBallistic; state.vy -= G * dt; state.jumpStart = state.s;
+    } else {
+      state.py = ground; state.vy = -state.vh * segAt(tr, state.s).g;
+    }
+  } else {
+    state.airT += dt;
+    state.vy -= G * dt;
+    state.py += state.vy * dt;
+    if (state.py <= ground) {
+      const g2 = segAt(tr, state.s).g;
+      const cs = 1 / Math.sqrt(1 + g2 * g2);
+      const vn = (state.vy + state.vh * g2) * cs;          // Aufprall senkrecht zum Hang
+      state.air = false; state.py = ground;
+      const dist = state.s - state.jumpStart;
+      if (dist > 8) { state.jumps++; state.longestJump = Math.max(state.longestJump, dist); if (!state.finished) showBig(Math.round(dist) + ' m', 900); }
+      state.v = Math.hypot(state.vh, state.vy) * (Math.abs(vn) > 6 ? 0.9 : 0.985);
+      state.vy = -state.vh * g2;
+      thud(Math.abs(vn) / 20); state.shake = Math.min(0.5, Math.abs(vn) / 25);
+      if (Math.abs(vn) > 15 && !state.crash) crash('Harte Landung');
+      if (Math.abs(state.steer) > 0.95 && Math.abs(vn) > 11 && !state.crash) crash('Verkantet bei der Landung');
+    }
+  }
+
+  state.maxSpeed = Math.max(state.maxSpeed, state.v);
+  state.heading += sg.c * state.vh * dt;
+  state.shake = Math.max(0, state.shake - dt);
+
+  if (!state.finished && !state.crash) {
+    state.t += dt;
+    // Abschnitte
+    let cur = 0; for (let i = 0; i < tr.labels.length; i++) if (state.s >= tr.labels[i].idx * SEG) cur = i;
+    if (cur !== state.lastSec) { state.lastSec = cur; showSection(tr.labels[cur].name); }
+    // Zwischenzeiten
+    if (state.nextSplit < tr.splits.length && state.s >= tr.splits[state.nextSplit] * SEG) {
+      const t = state.t, i = state.nextSplit; state.splitTimes.push(t); state.nextSplit++;
+      const b = state.best && state.best.splits && state.best.splits[i];
+      let html = 'Zwischenzeit ' + (i + 1) + '<span class="d">' + fmt(t);
+      if (b != null) { const d = t - b; html += ' <span class="' + (d <= 0 ? 'good' : 'bad') + '">' + fmtDiff(d) + '</span>'; }
+      showSplit(html + '</span>'); beep(990, 0.08, 0.1, 'sine');
+    }
+    if (state.s >= tr.finishZ) finish();
+  } else if (state.crash) {
+    state.crashT += dt; state.crashRot += dt * (6 * Math.max(0.2, state.v / 30));
+    if (state.crashT > 2.6 && !state.resultShown) showResult();
+  } else {
+    state.finishT += dt;
+    if ((state.finishT > 3.2 || state.v < 1) && !state.resultShown) showResult();
+  }
+  if (state.s > (tr.segs.length - DRAW - 5) * SEG) { state.s = (tr.segs.length - DRAW - 5) * SEG; state.v = 0; }
+
+  // Kamera-Neigung folgt dem mittleren Gefälle voraus
+  let gsum = 0, n = 0; for (let d = -10; d < 70; d += SEG) { gsum += segAt(tr, state.s + d).g; n++; }
+  state.pitch += (gsum / n - state.pitch) * Math.min(1, dt * 2.2);
+}
+
+function crash(reason) {
+  state.crash = true; state.crashReason = reason; state.crashT = 0; state.shake = 0.6;
+  showBig('STURZ!', 1500); thud(0.5);
+}
+
+function finish() {
+  state.finished = true; state.finishTime = state.t;
+  const tr = state.track, id = tr.def.id;
+  const best = loadBest(id);
+  state.prevBest = best;
+  state.isRecord = !best || state.t < best.time;
+  if (state.isRecord) saveBest(id, { time: state.t, splits: state.splitTimes.slice(), date: Date.now() });
+  showBig(fmt(state.t), 2500);
+  beep(880, 0.2, 0.15, 'sine'); setTimeout(() => beep(1175, 0.35, 0.15, 'sine'), 180);
+}
+
+function showResult() {
+  state.resultShown = true;
+  const tr = state.track, d = tr.def;
+  $('resTrack').textContent = d.name + ' · ' + d.place + ' (' + d.country + ')';
+  const tbl = $('resSplits'); tbl.innerHTML = '';
+  if (state.crash) {
+    $('resTitle').textContent = 'Ausgeschieden'; $('resTime').textContent = 'DNF';
+    $('resInfo').textContent = state.crashReason + ' – ' + tr.labels[Math.max(0, state.lastSec)].name;
+  } else {
+    const pb = state.prevBest;
+    $('resTitle').innerHTML = state.isRecord ? '<span style="color:#ffd24a">Neue Bestzeit!</span>' : 'Im Ziel';
+    $('resTime').textContent = fmt(state.finishTime);
+    let info = 'Höchsttempo ' + Math.round(state.maxSpeed * 3.6) + ' km/h · Ø ' + Math.round((tr.finishZ - tr.startZ) / state.finishTime * 3.6) + ' km/h';
+    if (state.longestJump > 0) info += ' · weitester Sprung ' + Math.round(state.longestJump) + ' m';
+    if (pb && !state.isRecord) info += '<br>Bestzeit ' + fmt(pb.time) + ' (<span class="bad">' + fmtDiff(state.finishTime - pb.time) + '</span>)';
+    if (pb && state.isRecord) info += '<br>Vorher ' + fmt(pb.time) + ' (<span class="good">' + fmtDiff(state.finishTime - pb.time) + '</span>)';
+    $('resInfo').innerHTML = info;
+    state.splitTimes.forEach((t, i) => {
+      const b = pb && pb.splits && pb.splits[i];
+      const tr2 = document.createElement('tr');
+      tr2.innerHTML = '<td>Zwischenzeit ' + (i + 1) + '</td><td>' + fmt(t) + '</td><td>' + (b != null ? '<span class="' + (t <= b ? 'good' : 'bad') + '">' + fmtDiff(t - b) + '</span>' : '') + '</td>';
+      tbl.appendChild(tr2);
+    });
+  }
+  $('result').classList.remove('hidden');
+}
+
+/* ---------- Grafik ---------- */
+const C = {
+  snowA: hex('#f7fafd'), snowB: hex('#e9f0f7'), offA: hex('#e4ecf4'), offB: hex('#d9e3ee'),
+  fog: hex('#dce9f5'), blue: hex('#2a6fdb'), net: hex('#ff5a1f'), tree: hex('#1f4a37'), treeD: hex('#16382a'),
+  rock: hex('#6b6f78'), valley: hex('#5d7f99'),
+};
+const MOUNTAINS = {
+  // [Position 0..1, Höhe (Bildschirmanteil), Breite, Schnee]
+  berneroberland: {
+    far: [[0.05, .16, .08], [0.14, .22, .07], [0.22, .28, .06], [0.3, .36, .05], [0.36, .3, .05], [0.43, .38, .06], [0.52, .2, .08], [0.62, .14, .08], [0.72, .24, .07], [0.82, .17, .07], [0.92, .21, .07]],
+    near: [[0.0, .1, .1], [0.18, .13, .12], [0.4, .09, .14], [0.6, .12, .1], [0.8, .1, .12]],
+    label: [[0.3, 'Eiger'], [0.36, 'Mönch'], [0.43, 'Jungfrau']],
+  },
+  kaiser: {
+    far: [[0.04, .12, .06], [0.1, .2, .03], [0.14, .24, .025], [0.18, .21, .03], [0.22, .26, .03], [0.27, .19, .035], [0.32, .23, .03], [0.37, .15, .05], [0.55, .12, .1], [0.7, .15, .09], [0.85, .11, .1]],
+    near: [[0.05, .08, .14], [0.3, .1, .16], [0.5, .07, .12], [0.75, .11, .14], [0.95, .08, .1]],
+    label: [[0.22, 'Wilder Kaiser']],
+  },
+};
+
+function drawMountains(def, horizon) {
+  const m = MOUNTAINS[def.mountains];
+  const pano = W * 2.4;
+  const off = ((state.heading || 0) * W * 0.55) % pano;
+  for (const [layer, col1, col2, par] of [['far', '#eef4fb', '#8fa9c4', 0.5], ['near', '#d7e2ec', '#5b7a92', 1]]) {
+    const pts = m[layer];
+    for (let rep = -1; rep <= 1; rep++) {
+      const base = rep * pano - off * par;
+      for (const [px, ph, pw] of pts) {
+        const cx = base + px * pano, h = ph * H, w = pw * pano;
+        if (cx + w < 0 || cx - w > W) continue;
+        const g = ctx.createLinearGradient(0, horizon - h, 0, horizon);
+        g.addColorStop(0, col1); g.addColorStop(layer === 'far' ? 0.45 : 0.25, col1); g.addColorStop(1, col2);
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(cx - w, horizon + 2);
+        ctx.lineTo(cx - w * 0.35, horizon - h * 0.55); ctx.lineTo(cx - w * 0.08, horizon - h * 0.92);
+        ctx.lineTo(cx, horizon - h); ctx.lineTo(cx + w * 0.15, horizon - h * 0.8);
+        ctx.lineTo(cx + w * 0.45, horizon - h * 0.45); ctx.lineTo(cx + w, horizon + 2); ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+}
+
+function quad(x1, y1, w1, x2, y2, w2, col) {
+  ctx.fillStyle = col; ctx.beginPath();
+  ctx.moveTo(x1 - w1, y1); ctx.lineTo(x1 + w1, y1); ctx.lineTo(x2 + w2, y2); ctx.lineTo(x2 - w2, y2); ctx.closePath(); ctx.fill();
+}
+
+function drawTree(x, y, h, fog) {
+  const w = h * 0.42;
+  ctx.fillStyle = mix(hex('#4a3423'), C.fog, fog);
+  ctx.fillRect(x - w * 0.06, y - h * 0.15, w * 0.12, h * 0.15);
+  const dark = mix(C.treeD, C.fog, fog), mid = mix(C.tree, C.fog, fog), snow = mix(hex('#ffffff'), C.fog, fog * 0.5);
+  for (let i = 0; i < 3; i++) {
+    const t0 = 0.12 + i * 0.25, t1 = t0 + 0.5, ww = w * (1 - i * 0.25);
+    ctx.fillStyle = i % 2 ? mid : dark;
+    ctx.beginPath(); ctx.moveTo(x - ww, y - h * t0); ctx.lineTo(x + ww, y - h * t0); ctx.lineTo(x, y - h * Math.min(1, t1)); ctx.closePath(); ctx.fill();
+    if (h > 4) { ctx.fillStyle = snow; ctx.beginPath(); ctx.moveTo(x - ww * 0.45, y - h * (t0 + 0.27)); ctx.lineTo(x + ww * 0.3, y - h * (t0 + 0.3)); ctx.lineTo(x, y - h * Math.min(1, t1)); ctx.closePath(); ctx.fill(); }
+  }
+}
+
+function drawFlag(x, y, h, side, fog) {
+  ctx.strokeStyle = mix(hex('#333333'), C.fog, fog); ctx.lineWidth = Math.max(1, h * 0.03);
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.stroke();
+  ctx.fillStyle = mix(hex('#e3262d'), C.fog, fog);
+  const fw = h * 0.42 * -side;
+  ctx.fillRect(Math.min(x, x + fw), y - h * 0.95, Math.abs(fw), h * 0.45);
+}
+
+function render() {
+  const tr = state.track;
+  const def = tr ? tr.def : TRACKS.wengen;
+  const horizon = H * 0.30;
+  // Himmel
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, def.sky[0]); sky.addColorStop(0.7, def.sky[1]); sky.addColorStop(1, def.sky[2]);
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, horizon + 2);
+  if (!tr) { menuBackground(horizon); return; }
+
+  let shakeX = 0, shakeY = 0;
+  if (state.shake > 0) { shakeX = (Math.random() - 0.5) * state.shake * 30 * DPR; shakeY = (Math.random() - 0.5) * state.shake * 30 * DPR; }
+  ctx.save(); ctx.translate(shakeX, shakeY);
+  drawMountains(def, horizon);
+  // Tal unterhalb des Horizonts
+  const vg = ctx.createLinearGradient(0, horizon, 0, H);
+  vg.addColorStop(0, '#9fb6c9'); vg.addColorStop(0.3, '#4f6f5d'); vg.addColorStop(1, '#2f4b3c');
+  ctx.fillStyle = vg; ctx.fillRect(0, horizon, W, H - horizon);
+
+  const f = Math.min(W, H * 1.6) * 0.95;          // Brennweite in Pixeln
+  const CAMBACK = 7.5;
+  const camZ = state.s - CAMBACK;
+  const pitch = state.pitch;
+  const gCam = groundAt(tr, camZ);
+  // Kamera folgt dem Fahrer, im Sprung etwas verzögert
+  const targetY = state.py + 1.9 + pitch * CAMBACK;
+  if (state.camY == null) state.camY = targetY;
+  state.camY += (targetY - state.camY) * (state.air ? 0.12 : 0.35);
+  state.camY = Math.max(state.camY, gCam + 0.4);
+  { // Fahrer immer im Bild halten
+    const scP = f / CAMBACK, base = state.py + pitch * CAMBACK;
+    state.camY = clamp(state.camY, base + (H * 0.58 - horizon) / scP, base + (H * 0.86 - horizon) / scP);
+  }
+  const camY = state.camY;
+  const camX = state.x * 0.85;
+
+  const base = Math.floor(camZ / SEG);
+  const frac = camZ / SEG - base;
+  // Projektion aller sichtbaren Segmentpunkte
+  const P = [];
+  let cx = 0, dx = 0;
+  for (let n = 0; n <= DRAW; n++) {
+    const i = base + n; if (i < 0 || i >= tr.segs.length) break;
+    const sg = tr.segs[i];
+    const relZ = i * SEG - camZ;
+    if (n > 0) { const st = n === 1 ? (1 - frac) * SEG : SEG; cx += dx * st + 0.5 * tr.segs[i - 1].c * st * st; dx += tr.segs[i - 1].c * st; }
+    const yd = sg.y + pitch * relZ;
+    const z = Math.max(relZ, 0.5);
+    const sc = f / z;
+    P.push({ i, z: relZ, sc, X: W / 2 + (cx - camX) * sc, Y: horizon + (camY - yd) * sc, Wd: sg.w / 2 * sc, cx, sg });
+  }
+  // Hinten nach vorne zeichnen (Maleralgorithmus)
+  for (let n = P.length - 2; n >= 0; n--) {
+    const a = P[n], b = P[n + 1];
+    if (b.z <= 0.6) continue;
+    if (a.z <= 0.6) { // nahes Segment abschneiden
+      const t = (0.6 - a.z) / (b.z - a.z);
+      a.X = lerp(a.X, b.X, t); a.Y = H * 1.2; a.Wd = lerp(a.Wd, b.Wd, t) * 3;
+    }
+    const fog = clamp((b.z - 150) / 1050, 0, 1) ** 1.2;
+    const alt = (a.i >> 1) & 1;
+    // Gelände neben der Piste
+    ctx.fillStyle = mix(alt ? C.offA : C.offB, C.fog, fog);
+    ctx.beginPath(); ctx.moveTo(-10, a.Y); ctx.lineTo(W + 10, a.Y); ctx.lineTo(W + 10, b.Y); ctx.lineTo(-10, b.Y); ctx.closePath(); ctx.fill();
+    // Piste
+    quad(a.X, a.Y, a.Wd, b.X, b.Y, b.Wd, mix(alt ? C.snowA : C.snowB, C.fog, fog));
+    // Blaue Randmarkierung
+    const lw1 = Math.max(1, 0.35 * a.sc), lw2 = Math.max(0.6, 0.35 * b.sc);
+    const blue = mix(C.blue, C.fog, fog);
+    if (!a.sg.runout) for (const sd of [-1, 1]) {
+      const o1 = a.Wd - 1.2 * a.sc, o2 = b.Wd - 1.2 * b.sc;
+      quad(a.X + sd * o1, a.Y, lw1, b.X + sd * o2, b.Y, lw2, blue);
+    }
+    // Ziellinie / Startlinie
+    if (a.i === tr.finishIdx || a.i === PRE) quad(a.X, a.Y, a.Wd, b.X, lerp(a.Y, b.Y, 0.25), lerp(a.Wd, b.Wd, 0.25), a.i === PRE ? '#2a6fdb' : '#e3262d');
+    drawSprites(a, b, fog);
+  }
+  // Fahrer
+  drawPlayer(f, horizon, camY, camX, CAMBACK, pitch, tr);
+  ctx.restore();
+  // Geschwindigkeits-Vignette
+  const sp = clamp((state.v * 3.6 - 90) / 70, 0, 1);
+  if (sp > 0) {
+    const vgn = ctx.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.35, W / 2, H * 0.5, Math.max(W, H) * 0.75);
+    vgn.addColorStop(0, 'rgba(255,255,255,0)'); vgn.addColorStop(1, 'rgba(255,255,255,' + (0.35 * sp) + ')');
+    ctx.fillStyle = vgn; ctx.fillRect(0, 0, W, H);
+  }
+}
+
+function drawSprites(a, b, fog) {
+  const sg = a.sg, sc = a.sc;
+  if (a.z < 1) return;
+  // Bäume & Felsen
+  if (a.z < 900) for (const s of sg.spr) {
+    const x = a.X + s.x * sc, y = a.Y;
+    if (x < -W * 0.3 || x > W * 1.3) continue;
+    if (s.t === 'tree') drawTree(x, y, s.h * sc, fog);
+    else { ctx.fillStyle = mix(C.rock, C.fog, fog); const r = s.h * sc; ctx.beginPath(); ctx.ellipse(x, y - r * 0.4, r * 0.8, r * 0.6, 0, 0, Math.PI * 2); ctx.fill(); }
+  }
+  // Fangnetze (A-Netze) an beiden Seiten
+  if (!sg.runout || sg.crowd) {
+    const nh1 = 2.2 * a.sc, nh2 = 2.2 * b.sc;
+    for (const sd of [-1, 1]) {
+      const x1 = a.X + sd * (a.Wd + 0.4 * a.sc), x2 = b.X + sd * (b.Wd + 0.4 * b.sc);
+      ctx.fillStyle = mix(C.net, C.fog, fog * 0.9);
+      ctx.globalAlpha = 0.33;
+      ctx.beginPath(); ctx.moveTo(x1, a.Y); ctx.lineTo(x1, a.Y - nh1); ctx.lineTo(x2, b.Y - nh2); ctx.lineTo(x2, b.Y); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = mix(hex('#c23a10'), C.fog, fog); ctx.lineWidth = Math.max(1, 0.12 * a.sc);
+      ctx.beginPath(); ctx.moveTo(x1, a.Y - nh1); ctx.lineTo(x2, b.Y - nh2); ctx.stroke();
+      if ((a.i & 1) === 0) { ctx.beginPath(); ctx.moveTo(x1, a.Y); ctx.lineTo(x1, a.Y - nh1); ctx.stroke(); }
+    }
+  }
+  // Zuschauer
+  if (sg.crowd && a.z < 500) {
+    const r = rng(a.i * 31 + 7);
+    for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const x = a.X + sd * (a.Wd + (1.5 + r() * 7) * sc), hh = 1.7 * sc;
+      ctx.fillStyle = mix(hex(['#e3262d', '#1d4ed8', '#facc15', '#111827', '#16a34a', '#f97316'][(r() * 6) | 0]), C.fog, fog);
+      ctx.fillRect(x - hh * 0.15, a.Y - hh, hh * 0.3, hh * 0.75);
+      ctx.fillStyle = mix(hex('#f1c9a5'), C.fog, fog);
+      ctx.beginPath(); ctx.arc(x, a.Y - hh * 1.05, hh * 0.12, 0, 7); ctx.fill();
+    }
+  }
+  // Tore
+  if (sg.gate) for (const sd of [-1, 1]) drawFlag(a.X + sd * (a.Wd - 2.2 * sc), a.Y, 1.9 * sc, sd, fog);
+  // Bahnunterführung (Wasserstation)
+  if (sg.bridge) {
+    const top = a.Y - 9 * sc, open = a.Y - 6 * sc;
+    ctx.fillStyle = mix(hex('#7a7f87'), C.fog, fog);
+    ctx.beginPath();
+    ctx.rect(a.X - 70 * sc, top, 140 * sc, a.Y - top);
+    ctx.moveTo(a.X - a.Wd, a.Y); ctx.lineTo(a.X - a.Wd, open); ctx.quadraticCurveTo(a.X, open - 4 * sc, a.X + a.Wd, open); ctx.lineTo(a.X + a.Wd, a.Y); ctx.closePath();
+    ctx.fill('evenodd');
+    ctx.fillStyle = mix(hex('#3d3f44'), C.fog, fog); ctx.fillRect(a.X - 70 * sc, top - 0.6 * sc, 140 * sc, 0.6 * sc);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.max(8, 1.2 * sc) + 'px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('WASSERSTATION', a.X, top + 2 * sc);
+  }
+  // Ziel- und Startbogen
+  if (a.i === state.track.finishIdx || a.i === PRE) {
+    const h = 7 * sc, pw = 0.8 * sc, isF = a.i !== PRE;
+    ctx.fillStyle = isF ? '#e3262d' : '#2a6fdb';
+    ctx.fillRect(a.X - a.Wd - pw * 2, a.Y - h, pw, h); ctx.fillRect(a.X + a.Wd + pw, a.Y - h, pw, h);
+    ctx.fillRect(a.X - a.Wd - pw * 2, a.Y - h, a.Wd * 2 + pw * 4, 2 * sc);
+    ctx.fillStyle = '#fff'; ctx.font = '900 ' + Math.max(8, 1.6 * sc) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(isF ? 'ZIEL' : 'START', a.X, a.Y - h + 1 * sc); ctx.textBaseline = 'alphabetic';
+  }
+}
+
+function drawPlayer(f, horizon, camY, camX, back, pitch, tr) {
+  const sc = f / back;
+  const gy = groundAt(tr, state.s);
+  const X = W / 2 + (state.x - camX) * sc;
+  const footY = horizon + (camY - (state.py + pitch * back)) * sc;
+  const groundY = horizon + (camY - (gy + pitch * back)) * sc;
+  // Schatten
+  const h = state.py - gy;
+  ctx.fillStyle = 'rgba(30,50,80,' + clamp(0.3 - h * 0.01, 0.08, 0.3) + ')';
+  ctx.beginPath(); ctx.ellipse(X, groundY, sc * (0.5 + h * 0.02), sc * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+  const upright = state.crash ? 0.3 : (state.brake || state.finished ? 1 : (state.air ? 0.15 : 0));
+  state.uprightA = lerp(state.uprightA || 0, upright, 0.15);
+  drawSkier(X, footY, sc, state.steer, state.uprightA, state.crash ? state.crashRot : 0, state.air);
+}
+
+function drawSkier(x, y, k, lean, u, rot, air) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(lean * 0.3 + rot);
+  // Ski
+  for (const sx of [-0.14, 0.14]) {
+    const off = air ? -0.06 : 0;
+    ctx.fillStyle = '#1b1f2a';
+    ctx.beginPath(); ctx.moveTo((sx - 0.045) * k, (0.42 + off) * k); ctx.lineTo((sx + 0.045) * k, (0.42 + off) * k);
+    ctx.lineTo((sx + 0.03) * k, (-0.3 + off) * k); ctx.lineTo((sx - 0.03) * k, (-0.3 + off) * k); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e3262d'; ctx.fillRect((sx - 0.03) * k, (-0.34 + off) * k, 0.06 * k, 0.06 * k);
+  }
+  const hip = -(0.46 + u * 0.5), sh = -(0.7 + u * 0.78), knee = -(0.3 + u * 0.2);
+  const hy = sh + 0.04 - u * 0.24;
+  const helmet = () => {
+    ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(0, hy * k, 0.14 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e3262d'; ctx.beginPath(); ctx.arc(0, hy * k, 0.14 * k, Math.PI * 1.15, Math.PI * 1.85); ctx.lineTo(0, hy * k); ctx.closePath(); ctx.fill();
+  };
+  // Stöcke
+  ctx.strokeStyle = '#cfd5de'; ctx.lineWidth = Math.max(1.5, 0.03 * k); ctx.lineCap = 'round';
+  for (const sd of [-1, 1]) {
+    ctx.beginPath();
+    if (u > 0.5) { ctx.moveTo(sd * 0.3 * k, (sh + 0.25) * k); ctx.lineTo(sd * 0.42 * k, 0.05 * k); }
+    else { ctx.moveTo(sd * 0.16 * k, (sh + 0.12) * k); ctx.lineTo(sd * 0.55 * k, (sh - 0.22) * k); }
+    ctx.stroke();
+  }
+  // Schuhe
+  ctx.fillStyle = '#20242e';
+  for (const sd of [-1, 1]) ctx.fillRect((sd * 0.14 - 0.07) * k, -0.16 * k, 0.14 * k, 0.17 * k);
+  // Beine
+  ctx.fillStyle = '#c81e28';
+  for (const sd of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo((sd * 0.14 - 0.06) * k, -0.14 * k); ctx.lineTo((sd * 0.14 + 0.06) * k, -0.14 * k);
+    ctx.lineTo((sd * 0.17 + 0.08) * k, knee * k); ctx.lineTo((sd * 0.12 + 0.07) * k, hip * k); ctx.lineTo((sd * 0.12 - 0.09) * k, hip * k);
+    ctx.lineTo((sd * 0.17 - 0.08) * k, knee * k); ctx.closePath(); ctx.fill();
+  }
+  if (u < 0.5) helmet(); // in der Hocke liegt der Kopf vor dem Rücken
+  // Rumpf
+  ctx.fillStyle = '#e3262d';
+  ctx.beginPath(); ctx.ellipse(0, (hip + sh) / 2 * k, (0.29 - u * 0.05) * k, (hip - sh) / 2 * k + 0.07 * k, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(-0.035 * k, (sh + 0.02) * k, 0.07 * k, (hip - sh) * k);
+  // Arme
+  ctx.fillStyle = '#c81e28';
+  for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sd * 0.22 * k, (sh + 0.12) * k, 0.07 * k, 0.12 * k, sd * 0.4, 0, Math.PI * 2); ctx.fill(); }
+  if (u >= 0.5) helmet();
+  ctx.restore();
+}
+
+function menuBackground(horizon) {
+  state.heading = (state.heading || 0) + 0.0008;
+  const def = TRACKS.wengen;
+  drawMountains(def, horizon);
+  const vg = ctx.createLinearGradient(0, horizon, 0, H);
+  vg.addColorStop(0, '#f1f6fb'); vg.addColorStop(1, '#d8e4ef');
+  ctx.fillStyle = vg; ctx.fillRect(0, horizon, W, H - horizon);
+}
+
+/* ---------- HUD ---------- */
+function updateHud() {
+  if (state.mode === 'menu' || !state.track) return;
+  const tr = state.track;
+  $('time').textContent = fmt(state.finished ? state.finishTime : state.t);
+  $('speed').innerHTML = Math.round(state.v * 3.6) + ' <small>km/h</small>';
+  const total = tr.finishZ - tr.startZ;
+  $('progress').firstChild.style.width = clamp((state.s - tr.startZ) / total * 100, 0, 100) + '%';
+  if (windGain && actx) {
+    const v = state.mode === 'race' ? state.v : 0;
+    windGain.gain.setTargetAtTime(clamp(v / 45, 0, 1) * 0.5, actx.currentTime, 0.1);
+    windFilter.frequency.setTargetAtTime(200 + v * 35 + (state.air ? 600 : 0), actx.currentTime, 0.1);
+  }
+}
+
+/* ---------- Menü ---------- */
+function buildMenu() {
+  const cards = $('cards'); cards.innerHTML = '';
+  ['wengen', 'kitz'].forEach((id, n) => {
+    const d = TRACKS[id], b = loadBest(id);
+    const el = document.createElement('button'); el.className = 'card';
+    el.innerHTML = '<div class="flag">' + d.country + ' · ' + d.place.toUpperCase() + '</div><h2>' + d.name + '</h2>' +
+      '<div class="facts">Länge ' + d.length.toLocaleString('de-CH') + ' m · Start ' + d.top + ' m · Ziel ' + d.bottom + ' m<br>Höhendifferenz ' + (d.top - d.bottom) + ' m · ' +
+      d.sections.filter((s, i, a) => i === 0 || a[i - 1].n !== s.n).slice(1, 6).map(s => s.n).join(', ') + ' …</div>' +
+      '<div class="best">' + (b ? 'Bestzeit ' + fmt(b.time) : 'Noch keine Zeit') + '</div>';
+    el.onclick = async () => { if (isTouch) { await enableTilt(); goFullscreen(); } startRace(id); };
+    cards.appendChild(el);
+  });
+  $('controlsInfo').innerHTML = isTouch
+    ? '📱 <b>Handy quer halten</b> und wie ein Lenkrad neigen = links / rechts<br>Finger auf den Bildschirm = bremsen'
+    : '<kbd>←</kbd> <kbd>→</kbd> lenken · <kbd>↓</kbd> oder <kbd>S</kbd> bremsen · <kbd>P</kbd> Pause · <kbd>R</kbd> Neustart · <kbd>1</kbd>/<kbd>2</kbd> Strecke wählen';
+}
+function goFullscreen() {
+  const el = document.documentElement;
+  try { const p = (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
+}
+function checkRotate() {
+  $('rotate').textContent = (isTouch && innerHeight > innerWidth) ? '↻ Für das beste Erlebnis das Handy quer halten' : '';
+}
+addEventListener('resize', checkRotate);
+buildMenu(); checkRotate();
+
+/* ---------- Hauptschleife ---------- */
+let last = performance.now(), acc = 0;
+const DT = 1 / 120;
+function frame(now) {
+  let el = Math.min(0.1, (now - last) / 1000) * (AUTO ? TIMESCALE : 1); last = now;
+  if (state.mode === 'race' || state.mode === 'countdown') {
+    acc += el; let n = 0;
+    while (acc >= DT && n < 2000) { step(DT); acc -= DT; n++; }
+  }
+  render(); updateHud();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if (AUTO && params.get('track')) startRace(params.get('track'));
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+window.__state = state; window.__input = input;
+</script>
+</body>
+</html>
